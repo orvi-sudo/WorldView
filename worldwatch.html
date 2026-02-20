@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WORLDWATCH — Global Intelligence Map</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --bg: #050a0f;
+    --surface: #0a1520;
+    --surface2: #0f1e2e;
+    --border: #1a3a5c;
+    --accent: #00d4ff;
+    --accent2: #ff6b00;
+    --green: #00ff88;
+    --red: #ff2244;
+    --yellow: #ffd700;
+    --text: #c8e0f0;
+    --text-dim: #4a7090;
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-ui: 'Rajdhani', sans-serif;
+    --font-head: 'Orbitron', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* HEADER */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    height: 52px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    position: relative;
+    z-index: 1000;
+  }
+
+  .logo {
+    font-family: var(--font-head);
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-shadow: 0 0 20px rgba(0,212,255,0.5);
+  }
+
+  .logo span { color: var(--text-dim); font-weight: 400; }
+
+  .header-center {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+
+  .status-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--green);
+  }
+
+  .pulse {
+    width: 8px; height: 8px;
+    background: var(--green);
+    border-radius: 50%;
+    animation: pulse 1.5s infinite;
+    box-shadow: 0 0 6px var(--green);
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  .clock {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 2px;
+  }
+
+  .lang-switch {
+    display: flex;
+    gap: 4px;
+  }
+
+  .lang-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    padding: 4px 10px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+  }
+
+  .lang-btn.active, .lang-btn:hover {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+  }
+
+  /* MAIN LAYOUT */
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* LEFT SIDEBAR */
+  .sidebar-left {
+    width: 260px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .sidebar-section {
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px;
+  }
+
+  .sidebar-title {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  /* FILTERS */
+  .filter-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .filter-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    padding: 8px 6px;
+    font-family: var(--font-ui);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 2px;
+    letter-spacing: 0.5px;
+  }
+
+  .filter-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,212,255,0.08);
+  }
+
+  .filter-btn:hover { opacity: 0.8; }
+
+  .filter-btn .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* STATS */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .stat-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    border-radius: 2px;
+  }
+
+  .stat-value {
+    font-family: var(--font-mono);
+    font-size: 20px;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 2px;
+    letter-spacing: 0.5px;
+  }
+
+  /* EVENT FEED */
+  .event-feed {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0;
+  }
+
+  .event-feed::-webkit-scrollbar { width: 4px; }
+  .event-feed::-webkit-scrollbar-track { background: var(--surface); }
+  .event-feed::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .feed-header {
+    padding: 12px 16px 8px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+    z-index: 10;
+  }
+
+  .event-item {
+    padding: 10px 16px;
+    border-bottom: 1px solid rgba(26,58,92,0.5);
+    cursor: pointer;
+    transition: background 0.2s;
+    animation: slideIn 0.3s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .event-item:hover { background: var(--surface2); }
+
+  .event-item-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .event-icon { font-size: 14px; }
+
+  .event-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    flex: 1;
+    line-height: 1.3;
+  }
+
+  .event-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 4px;
+  }
+
+  .event-location {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+
+  .event-time {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+
+  .confidence-badge {
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 2px;
+    font-family: var(--font-mono);
+    letter-spacing: 0.5px;
+    font-weight: 700;
+  }
+
+  .conf-confirmed { background: rgba(0,255,136,0.15); color: var(--green); border: 1px solid var(--green); }
+  .conf-unconfirmed { background: rgba(255,215,0,0.15); color: var(--yellow); border: 1px solid var(--yellow); }
+  .conf-rumor { background: rgba(255,34,68,0.15); color: var(--red); border: 1px solid var(--red); }
+
+  /* MAP */
+  #map {
+    flex: 1;
+    background: #020810;
+    min-height: 300px;
+  }
+  
+  .map-wrapper {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  /* RIGHT SIDEBAR */
+  .sidebar-right {
+    width: 280px;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+
+  /* DETAIL PANEL */
+  .detail-panel {
+    flex: 1;
+    padding: 16px;
+    overflow-y: auto;
+  }
+
+  .detail-panel::-webkit-scrollbar { width: 4px; }
+  .detail-panel::-webkit-scrollbar-track { background: var(--surface); }
+  .detail-panel::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .detail-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: var(--text-dim);
+    text-align: center;
+    gap: 12px;
+  }
+
+  .detail-empty-icon { font-size: 32px; opacity: 0.3; }
+  .detail-empty-text { font-size: 12px; font-family: var(--font-mono); letter-spacing: 1px; }
+
+  .detail-content { display: none; }
+
+  .detail-event-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 12px;
+    line-height: 1.4;
+  }
+
+  .detail-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(26,58,92,0.4);
+    font-size: 12px;
+  }
+
+  .detail-key { color: var(--text-dim); font-family: var(--font-mono); font-size: 10px; }
+  .detail-val { color: var(--text); font-weight: 600; text-align: right; }
+
+  .detail-desc {
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+
+  .disclaimer-box {
+    margin-top: 12px;
+    padding: 8px 10px;
+    background: rgba(255,215,0,0.08);
+    border: 1px solid rgba(255,215,0,0.3);
+    border-radius: 2px;
+    font-size: 11px;
+    color: var(--yellow);
+    font-family: var(--font-mono);
+    line-height: 1.5;
+  }
+
+  .source-link {
+    display: inline-block;
+    margin-top: 10px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px solid rgba(0,212,255,0.3);
+  }
+
+  /* LEAFLET CUSTOM */
+  .leaflet-container { background: #020810 !important; }
+
+  .custom-marker {
+    background: transparent;
+    border: none;
+  }
+
+  .marker-pin {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    border: 2px solid;
+    backdrop-filter: blur(4px);
+    cursor: pointer;
+    transition: transform 0.2s;
+    animation: markerPop 0.3s ease;
+  }
+
+  @keyframes markerPop {
+    from { transform: scale(0); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .marker-pin:hover { transform: scale(1.2); }
+
+  .leaflet-popup-content-wrapper {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    color: var(--text);
+    font-family: var(--font-ui);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+
+  .leaflet-popup-tip { background: var(--surface2); }
+
+  .popup-title { font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+  .popup-meta { font-size: 11px; color: var(--text-dim); }
+  .popup-badge { font-size: 10px; margin-top: 4px; display: inline-block; }
+
+  /* LAST UPDATE */
+  .update-bar {
+    padding: 8px 16px;
+    border-top: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .update-progress {
+    width: 100%;
+    height: 2px;
+    background: var(--border);
+    border-radius: 1px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+
+  .update-progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 1px;
+    animation: progress 900s linear infinite;
+  }
+
+  @keyframes progress {
+    from { width: 0%; }
+    to { width: 100%; }
+  }
+
+  /* MOBILE */
+  @media (max-width: 900px) {
+    .sidebar-left { width: 200px; }
+    .sidebar-right { display: none; }
+  }
+
+  /* SCAN LINE EFFECT */
+  #map::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  .map-wrapper {
+    position: relative;
+  }
+
+  /* CORNER DECORATIONS */
+  .map-corner {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    z-index: 1000;
+    pointer-events: none;
+  }
+
+  .map-corner.tl { top: 8px; left: 8px; border-top: 2px solid var(--accent); border-left: 2px solid var(--accent); }
+  .map-corner.tr { top: 8px; right: 8px; border-top: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+  .map-corner.bl { bottom: 8px; left: 8px; border-bottom: 2px solid var(--accent); border-left: 2px solid var(--accent); }
+  .map-corner.br { bottom: 8px; right: 8px; border-bottom: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+
+  .map-coords {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1000;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--accent);
+    background: rgba(5,10,15,0.7);
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    pointer-events: none;
+    letter-spacing: 1px;
+  }
+
+  /* LOADING */
+  .loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    gap: 20px;
+    transition: opacity 0.5s;
+  }
+
+  .loading-logo {
+    font-family: var(--font-head);
+    font-size: 32px;
+    color: var(--accent);
+    letter-spacing: 8px;
+    text-shadow: 0 0 40px rgba(0,212,255,0.5);
+  }
+
+  .loading-bar {
+    width: 300px;
+    height: 2px;
+    background: var(--border);
+    border-radius: 1px;
+    overflow: hidden;
+  }
+
+  .loading-bar-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 1px;
+    animation: loadFill 2s ease forwards;
+  }
+
+  @keyframes loadFill {
+    from { width: 0; }
+    to { width: 100%; }
+  }
+
+  .loading-text {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    animation: blink 1s infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loading">
+  <div class="loading-logo">WORLDWATCH</div>
+  <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+  <div class="loading-text" id="loadingText">INITIALIZING SYSTEMS...</div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">WORLD<span>WATCH</span></div>
+  <div class="header-center">
+    <div class="status-badge">
+      <div class="pulse"></div>
+      <span id="liveLabel">LIVE</span>
+    </div>
+    <div class="clock" id="clock">00:00:00 UTC</div>
+  </div>
+  <div style="display:flex; align-items:center; gap:16px;">
+    <div style="font-family:var(--font-mono); font-size:10px; color:var(--text-dim);" id="nextUpdate">NEXT UPDATE: 15:00</div>
+    <div class="lang-switch">
+      <button class="lang-btn active" onclick="setLang('en')">EN</button>
+      <button class="lang-btn" onclick="setLang('es')">ES</button>
+    </div>
+  </div>
+</header>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- LEFT SIDEBAR -->
+  <div class="sidebar-left">
+    <div class="sidebar-section">
+      <div class="sidebar-title" data-i18n="filters">— FILTERS —</div>
+      <div class="filter-grid" id="filterGrid">
+        <!-- filled by JS -->
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-title" data-i18n="stats">— LIVE STATS —</div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-value" id="statPlanes">—</div>
+          <div class="stat-label" data-i18n="planes">AIRCRAFT</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statShips">—</div>
+          <div class="stat-label" data-i18n="ships">VESSELS</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statEvents">0</div>
+          <div class="stat-label" data-i18n="events">EVENTS</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statAlerts" style="color:var(--red)">0</div>
+          <div class="stat-label" data-i18n="alerts">ALERTS</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="feed-header" data-i18n="feed">— EVENT FEED —</div>
+    <div class="event-feed" id="eventFeed">
+      <!-- filled by JS -->
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div class="map-wrapper">
+    <div id="map"></div>
+    <div class="map-corner tl"></div>
+    <div class="map-corner tr"></div>
+    <div class="map-corner bl"></div>
+    <div class="map-corner br"></div>
+    <div class="map-coords" id="mapCoords">LAT: 0.000 / LON: 0.000</div>
+  </div>
+
+  <!-- RIGHT SIDEBAR -->
+  <div class="sidebar-right">
+    <div class="sidebar-section" style="flex-shrink:0;">
+      <div class="sidebar-title" data-i18n="detail">— EVENT DETAIL —</div>
+    </div>
+    <div class="detail-panel" id="detailPanel">
+      <div class="detail-empty" id="detailEmpty">
+        <div class="detail-empty-icon">🛰️</div>
+        <div class="detail-empty-text" data-i18n="selectEvent">SELECT AN EVENT<br>TO VIEW DETAILS</div>
+      </div>
+      <div class="detail-content" id="detailContent">
+        <div class="detail-event-title" id="detailTitle"></div>
+        <div id="detailRows"></div>
+        <div class="detail-desc" id="detailDesc"></div>
+        <div class="disclaimer-box" id="detailDisclaimer"></div>
+        <a class="source-link" id="detailSource" href="#" target="_blank"></a>
+      </div>
+    </div>
+    <div class="update-bar">
+      <div>
+        <div id="lastUpdateText">GDELT • ADSB • AIS</div>
+        <div class="update-progress"><div class="update-progress-fill" id="progressFill"></div></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── I18N ─────────────────────────────────────────────────────
+const i18n = {
+  en: {
+    filters: '— FILTERS —', stats: '— LIVE STATS —', planes: 'AIRCRAFT',
+    ships: 'VESSELS', events: 'EVENTS', alerts: 'ALERTS', feed: '— EVENT FEED —',
+    detail: '— EVENT DETAIL —', selectEvent: 'SELECT AN EVENT\nTO VIEW DETAILS',
+    live: 'LIVE', confirmed: 'CONFIRMED', unconfirmed: 'UNCONFIRMED', rumor: 'UNVERIFIED',
+    source: 'SOURCE', time: 'TIME', location: 'LOCATION', type: 'TYPE',
+    disclaimer_unconf: '⚠ UNCONFIRMED — Pending official verification.',
+    disclaimer_rumor: '⚠ UNVERIFIED — Single source. May be inaccurate.',
+    nextUpdate: 'NEXT UPDATE',
+    loading: ['INITIALIZING SYSTEMS...', 'CONNECTING TO GDELT...', 'LOADING AIRCRAFT DATA...', 'CALIBRATING MAP...', 'READY']
+  },
+  es: {
+    filters: '— FILTROS —', stats: '— ESTADÍSTICAS —', planes: 'AERONAVES',
+    ships: 'EMBARCACIONES', events: 'EVENTOS', alerts: 'ALERTAS', feed: '— EVENTOS —',
+    detail: '— DETALLE —', selectEvent: 'SELECCIONA UN EVENTO\nPARA VER DETALLES',
+    live: 'EN VIVO', confirmed: 'CONFIRMADO', unconfirmed: 'SIN CONFIRMAR', rumor: 'NO VERIFICADO',
+    source: 'FUENTE', time: 'HORA', location: 'UBICACIÓN', type: 'TIPO',
+    disclaimer_unconf: '⚠ SIN CONFIRMAR — Pendiente de verificación oficial.',
+    disclaimer_rumor: '⚠ NO VERIFICADO — Fuente única. Puede ser inexacto.',
+    nextUpdate: 'PRÓX. ACTUALIZ.',
+    loading: ['INICIANDO SISTEMAS...', 'CONECTANDO A GDELT...', 'CARGANDO AERONAVES...', 'CALIBRANDO MAPA...', 'LISTO']
+  }
+};
+
+let lang = 'en';
+
+function setLang(l) {
+  lang = l;
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.textContent === l.toUpperCase()));
+  applyTranslations();
+  renderFilters();
+  renderFeed();
+}
+
+function t(key) { return i18n[lang][key] || key; }
+
+function applyTranslations() {
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (i18n[lang][key]) el.textContent = i18n[lang][key];
+  });
+}
+
+// ─── EVENT CATEGORIES ──────────────────────────────────────────
+const categories = [
+  { id: 'conflict', icon: '💥', color: '#ff2244', label: { en: 'Conflict', es: 'Conflicto' } },
+  { id: 'attack',   icon: '🎯', color: '#ff6b00', label: { en: 'Attack', es: 'Atentado' } },
+  { id: 'quake',    icon: '🌍', color: '#ffd700', label: { en: 'Earthquake', es: 'Terremoto' } },
+  { id: 'flood',    icon: '🌊', color: '#00aaff', label: { en: 'Flood', es: 'Inundación' } },
+  { id: 'hurricane',icon: '🌀', color: '#aa00ff', label: { en: 'Hurricane', es: 'Huracán' } },
+  { id: 'fire',     icon: '🔥', color: '#ff4400', label: { en: 'Wildfire', es: 'Incendio' } },
+  { id: 'accident', icon: '🚂', color: '#888888', label: { en: 'Accident', es: 'Accidente' } },
+  { id: 'protest',  icon: '✊', color: '#00ff88', label: { en: 'Protest', es: 'Protesta' } },
+  { id: 'plane',    icon: '✈️', color: '#00d4ff', label: { en: 'Aircraft', es: 'Aeronave' } },
+  { id: 'ship',     icon: '🚢', color: '#0088ff', label: { en: 'Vessel', es: 'Barco' } },
+];
+
+let activeFilters = new Set(categories.map(c => c.id));
+
+function renderFilters() {
+  const grid = document.getElementById('filterGrid');
+  grid.innerHTML = '';
+  categories.forEach(cat => {
+    const btn = document.createElement('button');
+    btn.className = 'filter-btn' + (activeFilters.has(cat.id) ? ' active' : '');
+    btn.innerHTML = `<span class="dot" style="background:${cat.color}"></span>${cat.label[lang]}`;
+    btn.onclick = () => toggleFilter(cat.id, btn);
+    grid.appendChild(btn);
+  });
+}
+
+function toggleFilter(id, btn) {
+  if (activeFilters.has(id)) {
+    activeFilters.delete(id);
+    btn.classList.remove('active');
+  } else {
+    activeFilters.add(id);
+    btn.classList.add('active');
+  }
+  updateMarkersVisibility();
+}
+
+// ─── MAP SETUP ────────────────────────────────────────────────
+let map;
+let markers = [];
+let events = [];
+let planeMarkers = [];
+let shipMarkers = [];
+
+function initMap() {
+  map = L.map('map', {
+    center: [20, 0],
+    zoom: 3,
+    zoomControl: true,
+    attributionControl: false
+  });
+
+  // Dark satellite-style tile
+  // Try multiple tile sources for best compatibility
+  const tileOptions = [
+    'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  ];
+  
+  function addTileLayer(index) {
+    if (index >= tileOptions.length) return;
+    const layer = L.tileLayer(tileOptions[index], { maxZoom: 19, subdomains: 'abcd' });
+    layer.on('tileerror', () => { map.removeLayer(layer); addTileLayer(index + 1); });
+    layer.addTo(map);
+  }
+  addTileLayer(0);
+
+  // Coordinates display
+  map.on('mousemove', (e) => {
+    document.getElementById('mapCoords').textContent =
+      `LAT: ${e.latlng.lat.toFixed(3)} / LON: ${e.latlng.lng.toFixed(3)}`;
+  });
+}
+
+// ─── MARKER FACTORY ───────────────────────────────────────────
+function createMarker(event) {
+  const cat = categories.find(c => c.id === event.type) || categories[0];
+  const conf = event.confidence;
+
+  const icon = L.divIcon({
+    className: 'custom-marker',
+    html: `<div class="marker-pin" style="background:rgba(5,10,15,0.8); border-color:${cat.color}; box-shadow: 0 0 12px ${cat.color}40;">
+             <span style="font-size:14px">${cat.icon}</span>
+           </div>`,
+    iconSize: [32, 32],
+    iconAnchor: [16, 16]
+  });
+
+  const confLabel = conf === 'confirmed' ? t('confirmed') : conf === 'unconfirmed' ? t('unconfirmed') : t('rumor');
+  const confClass = conf === 'confirmed' ? 'conf-confirmed' : conf === 'unconfirmed' ? 'conf-unconfirmed' : 'conf-rumor';
+
+  const marker = L.marker([event.lat, event.lon], { icon })
+    .addTo(map)
+    .bindPopup(`
+      <div class="popup-title">${cat.icon} ${event.title}</div>
+      <div class="popup-meta">📍 ${event.location}</div>
+      <div class="popup-meta">🕐 ${event.time}</div>
+      <div class="popup-badge"><span class="confidence-badge ${confClass}">${confLabel}</span></div>
+    `)
+    .on('click', () => showDetail(event));
+
+  return { marker, event };
+}
+
+function updateMarkersVisibility() {
+  markers.forEach(({ marker, event }) => {
+    if (activeFilters.has(event.type)) {
+      marker.addTo(map);
+    } else {
+      map.removeLayer(marker);
+    }
+  });
+  planeMarkers.forEach(({ marker }) => {
+    activeFilters.has('plane') ? marker.addTo(map) : map.removeLayer(marker);
+  });
+  shipMarkers.forEach(({ marker }) => {
+    activeFilters.has('ship') ? marker.addTo(map) : map.removeLayer(marker);
+  });
+}
+
+// ─── EVENT DETAIL ─────────────────────────────────────────────
+function showDetail(event) {
+  const cat = categories.find(c => c.id === event.type);
+  const conf = event.confidence;
+  document.getElementById('detailEmpty').style.display = 'none';
+  const dc = document.getElementById('detailContent');
+  dc.style.display = 'block';
+  document.getElementById('detailTitle').textContent = `${cat.icon} ${event.title}`;
+
+  const rows = [
+    [t('type'), cat.label[lang]],
+    [t('location'), event.location],
+    [t('time'), event.time],
+    [t('source'), event.source],
+  ];
+
+  document.getElementById('detailRows').innerHTML = rows.map(([k, v]) =>
+    `<div class="detail-row"><span class="detail-key">${k}</span><span class="detail-val">${v}</span></div>`
+  ).join('');
+
+  document.getElementById('detailDesc').textContent = event.description || '';
+
+  const discEl = document.getElementById('detailDisclaimer');
+  if (conf === 'confirmed') {
+    discEl.style.display = 'none';
+  } else {
+    discEl.style.display = 'block';
+    discEl.textContent = conf === 'unconfirmed' ? t('disclaimer_unconf') : t('disclaimer_rumor');
+  }
+
+  const srcEl = document.getElementById('detailSource');
+  if (event.url) {
+    srcEl.href = event.url;
+    srcEl.textContent = `→ ${t('source')}: ${event.source}`;
+    srcEl.style.display = 'block';
+  } else {
+    srcEl.style.display = 'none';
+  }
+}
+
+// ─── FEED RENDER ──────────────────────────────────────────────
+function renderFeed() {
+  const feed = document.getElementById('eventFeed');
+  const filtered = events.filter(e => activeFilters.has(e.type));
+  feed.innerHTML = '';
+
+  if (filtered.length === 0) {
+    feed.innerHTML = '<div style="padding:20px 16px; color:var(--text-dim); font-family:var(--font-mono); font-size:11px;">NO EVENTS TO DISPLAY</div>';
+    return;
+  }
+
+  filtered.slice(0, 50).forEach(event => {
+    const cat = categories.find(c => c.id === event.type);
+    const conf = event.confidence;
+    const confClass = conf === 'confirmed' ? 'conf-confirmed' : conf === 'unconfirmed' ? 'conf-unconfirmed' : 'conf-rumor';
+    const confLabel = conf === 'confirmed' ? t('confirmed') : conf === 'unconfirmed' ? t('unconfirmed') : t('rumor');
+
+    const item = document.createElement('div');
+    item.className = 'event-item';
+    item.innerHTML = `
+      <div class="event-item-header">
+        <span class="event-icon">${cat.icon}</span>
+        <span class="event-title">${event.title}</span>
+        <span class="confidence-badge ${confClass}">${confLabel.slice(0,4)}</span>
+      </div>
+      <div class="event-meta">
+        <span class="event-location">📍 ${event.location}</span>
+        <span class="event-time">${event.time}</span>
+      </div>
+    `;
+    item.onclick = () => {
+      map.setView([event.lat, event.lon], 6, { animate: true });
+      showDetail(event);
+    };
+    feed.appendChild(item);
+  });
+}
+
+// ─── FETCH WITH TIMEOUT ───────────────────────────────────────
+async function fetchWithTimeout(url, ms = 8000) {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), ms);
+  try {
+    const resp = await fetch(url, { signal: controller.signal });
+    clearTimeout(id);
+    return resp;
+  } catch (e) {
+    clearTimeout(id);
+    throw e;
+  }
+}
+
+// ─── DEMO EVENTS FALLBACK ─────────────────────────────────────
+function getDemoEvents() {
+  const now = new Date().toISOString().slice(0, 10);
+  return [
+    { id: 1, title: 'Artillery exchange reported near frontline', type: 'conflict', lat: 48.5, lon: 37.5, location: 'Donetsk, Ukraine', time: now, confidence: 'confirmed', source: 'Reuters', url: 'https://reuters.com', description: 'Ongoing armed conflict in eastern Ukraine. Multiple sources confirm artillery activity.' },
+    { id: 2, title: 'Car bomb explosion in city center', type: 'attack', lat: 33.3, lon: 44.4, location: 'Baghdad, Iraq', time: now, confidence: 'unconfirmed', source: 'Al Jazeera', url: 'https://aljazeera.com', description: 'Reports of explosion in commercial district. Casualties unknown. Awaiting official confirmation.' },
+    { id: 3, title: 'M6.2 earthquake strikes coastal region', type: 'quake', lat: 37.8, lon: 142.3, location: 'Honshu, Japan', time: now, confidence: 'confirmed', source: 'USGS', url: 'https://earthquake.usgs.gov', description: 'Magnitude 6.2 earthquake detected at 40km depth. Tsunami warning not issued.' },
+    { id: 4, title: 'Severe flooding displaces thousands', type: 'flood', lat: 23.8, lon: 90.4, location: 'Dhaka, Bangladesh', time: now, confidence: 'confirmed', source: 'BBC', url: 'https://bbc.com', description: 'Monsoon flooding affecting low-lying areas. Emergency services deployed.' },
+    { id: 5, title: 'Category 3 hurricane approaching coast', type: 'hurricane', lat: 23.0, lon: -85.0, location: 'Gulf of Mexico', time: now, confidence: 'confirmed', source: 'NHC', url: 'https://nhc.noaa.gov', description: 'Hurricane moving NNW at 15mph. Landfall expected within 48 hours. Evacuation orders issued.' },
+    { id: 6, title: 'Wildfire spreads across 10,000 hectares', type: 'fire', lat: 37.5, lon: -119.5, location: 'California, USA', time: now, confidence: 'confirmed', source: 'Cal Fire', url: 'https://fire.ca.gov', description: 'Fast-moving wildfire driven by strong winds. Multiple communities under evacuation warning.' },
+    { id: 7, title: 'Passenger train derails, injuries reported', type: 'accident', lat: 48.8, lon: 2.3, location: 'Île-de-France, France', time: now, confidence: 'unconfirmed', source: 'Le Monde', url: 'https://lemonde.fr', description: 'Regional train derailed near suburban station. Emergency services on scene. Cause under investigation.' },
+    { id: 8, title: 'Mass protests against economic policies', type: 'protest', lat: -34.6, lon: -58.4, location: 'Buenos Aires, Argentina', time: now, confidence: 'confirmed', source: 'AP', url: 'https://apnews.com', description: 'Tens of thousands march in capital against austerity measures. Demonstrations remain peaceful.' },
+    { id: 9, title: 'Missile strike on infrastructure reported', type: 'attack', lat: 50.4, lon: 30.5, location: 'Kyiv, Ukraine', time: now, confidence: 'unconfirmed', source: 'Telegram', url: '', description: 'Reports of missile strike circulating on social media. Official sources have not confirmed. Exercise caution.' },
+    { id: 10, title: 'Armed clashes between militia groups', type: 'conflict', lat: 15.5, lon: 32.5, location: 'Khartoum, Sudan', time: now, confidence: 'confirmed', source: 'UN OCHA', url: 'https://unocha.org', description: 'Ongoing conflict between RSF and SAF forces. Humanitarian corridor negotiations underway.' },
+    { id: 11, title: 'M5.8 aftershock following major quake', type: 'quake', lat: 38.1, lon: 38.4, location: 'Kahramanmaraş, Turkey', time: now, confidence: 'confirmed', source: 'AFAD', url: '', description: 'Aftershock recorded in earthquake-affected region. Search and rescue operations continue.' },
+    { id: 12, title: 'Tropical storm forms in Pacific', type: 'hurricane', lat: 12.0, lon: 135.0, location: 'Western Pacific', time: now, confidence: 'confirmed', source: 'JMA', url: '', description: 'Tropical depression upgraded to tropical storm. Tracking west-northwest toward Philippines.' },
+    { id: 13, title: 'Forest fires rage in Mediterranean', type: 'fire', lat: 38.0, lon: 23.7, location: 'Attica, Greece', time: now, confidence: 'confirmed', source: 'Reuters', url: 'https://reuters.com', description: 'Multiple fire fronts active. Air tankers deployed. Several villages evacuated as precaution.' },
+    { id: 14, title: 'Anti-government protests in capital', type: 'protest', lat: -1.3, lon: 36.8, location: 'Nairobi, Kenya', time: now, confidence: 'confirmed', source: 'AFP', url: '', description: 'Youth-led demonstrations against government spending. Police deployed to maintain order.' },
+    { id: 15, title: 'Explosion near military base', type: 'attack', lat: 34.5, lon: 69.2, location: 'Kabul, Afghanistan', time: now, confidence: 'rumor', source: 'Social media', url: '', description: 'Unverified reports of explosion. Single source only. Awaiting independent confirmation.' },
+  ];
+}
+
+// ─── GDELT FETCH ──────────────────────────────────────────────
+async function fetchGDELT() {
+  const themes = [
+    { query: 'ATTACK_BOMB OR TERROR', type: 'attack' },
+    { query: 'MILITARY_ATTACK OR WAR_KINETIC', type: 'conflict' },
+    { query: 'NATURAL_DISASTER_EARTHQUAKE', type: 'quake' },
+    { query: 'NATURAL_DISASTER_FLOOD', type: 'flood' },
+    { query: 'NATURAL_DISASTER_HURRICANE OR NATURAL_DISASTER_STORM', type: 'hurricane' },
+    { query: 'WILDFIRE', type: 'fire' },
+    { query: 'PROTEST', type: 'protest' },
+  ];
+
+  const newEvents = [];
+  let gdeltWorked = false;
+
+  for (const theme of themes) {
+    try {
+      const url = `https://api.gdeltproject.org/api/v2/geo/geo?query=${encodeURIComponent(theme.query)}&mode=pointdata&maxrows=20&format=geojson&TIMESPAN=1440`;
+      const resp = await fetchWithTimeout(url, 6000);
+      const data = await resp.json();
+
+      if (data.features && data.features.length > 0) {
+        gdeltWorked = true;
+        data.features.forEach(f => {
+          const props = f.properties;
+          const coords = f.geometry.coordinates;
+          if (!coords || coords.length < 2) return;
+          const sources = (props.Domains || '').split(';').filter(Boolean);
+          const sourceName = sources[0] || 'GDELT';
+          const conf = sources.length >= 3 ? 'confirmed' : sources.length >= 2 ? 'unconfirmed' : 'rumor';
+          newEvents.push({
+            id: props.GLOBALEVENTID || Math.random(),
+            title: truncate(props.Actor1Name || theme.query.split(' ')[0] + ' event', 60),
+            type: theme.type,
+            lat: coords[1],
+            lon: coords[0],
+            location: props.ActionGeo_FullName || props.Actor1Geo_FullName || 'Unknown',
+            time: formatGDELTDate(props.SQLDATE),
+            confidence: conf,
+            source: sourceName,
+            url: props.SOURCEURL || '',
+            description: props.Actor1Name
+              ? `Actors: ${props.Actor1Name}${props.Actor2Name ? ' — ' + props.Actor2Name : ''}.`
+              : 'Event detected via GDELT.'
+          });
+        });
+      }
+    } catch (e) {
+      console.warn('GDELT fetch error for', theme.query, e.message);
+    }
+  }
+
+  // If GDELT didn't work (CORS, network, etc), use demo data
+  if (!gdeltWorked || newEvents.length === 0) {
+    console.info('Using demo events (GDELT unavailable)');
+    document.getElementById('lastUpdateText').textContent = 'DEMO DATA • GDELT CORS BLOCKED';
+    return getDemoEvents();
+  }
+
+  document.getElementById('lastUpdateText').textContent = 'GDELT • ADSB • AIS';
+  return newEvents;
+}
+
+function formatGDELTDate(d) {
+  if (!d) return '—';
+  const s = String(d);
+  if (s.length >= 8) return `${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}`;
+  return s;
+}
+
+function truncate(str, n) {
+  return str && str.length > n ? str.slice(0, n) + '…' : str;
+}
+
+// ─── AIRCRAFT DATA ───────────────────────────────────────────
+function getDemoAircraft() {
+  const routes = [
+    ['BAW123', 51.5, -0.5, 'United Kingdom', 45], ['DLH456', 50.0, 8.5, 'Germany', 90],
+    ['AAL789', 40.6, -73.8, 'United States', 270], ['UAL321', 37.6, -122.4, 'United States', 180],
+    ['AFR001', 48.9, 2.4, 'France', 135], ['IBE202', 40.4, -3.7, 'Spain', 300],
+    ['RYR303', 53.4, -6.2, 'Ireland', 200], ['EZY404', 51.1, -0.2, 'United Kingdom', 100],
+    ['TK505', 40.9, 28.8, 'Turkey', 250], ['EK606', 25.2, 55.4, 'UAE', 320],
+    ['SIA707', 1.3, 103.9, 'Singapore', 60], ['QFA808', -33.9, 151.2, 'Australia', 40],
+    ['JAL909', 35.8, 140.4, 'Japan', 210], ['ANA010', 34.8, 135.4, 'Japan', 90],
+    ['CCA011', 39.9, 116.6, 'China', 180], ['MAS012', 2.7, 101.7, 'Malaysia', 270],
+    ['SWR013', 47.5, 8.5, 'Switzerland', 150], ['KLM014', 52.3, 4.8, 'Netherlands', 80],
+    ['AZA015', 41.8, 12.3, 'Italy', 320], ['TAP016', 38.8, -9.1, 'Portugal', 200],
+  ];
+  return routes.map(([callsign, lat, lon, country, heading]) =>
+    [null, callsign.padEnd(8), country, null, null, lon, lat, 10000, false, 250, heading]
+  );
+}
+
+async function fetchAircraft() {
+  try {
+    const resp = await fetchWithTimeout('https://opensky-network.org/api/states/all?lamin=-60&lomin=-180&lamax=80&lomax=180', 8000);
+    const data = await resp.json();
+    if (data.states && data.states.length > 0) return data.states.slice(0, 300);
+    return getDemoAircraft();
+  } catch (e) {
+    console.warn('OpenSky unavailable, using demo aircraft');
+    return getDemoAircraft();
+  }
+}
+
+// ─── VESSEL DATA (AISHub - CORS limited, use proxy or demo) ───
+// Note: AISHub requires CORS proxy in browser. We'll show demo ships
+// and note to user to set up a proxy for real data.
+function getDemoShips() {
+  // Real-world busy shipping lanes positions (approximate)
+  return [
+    { mmsi: '1', name: 'COSCO SHIPPING', lat: 1.2, lon: 103.8, flag: '🇨🇳' },
+    { mmsi: '2', name: 'MSC OSCAR', lat: 36.0, lon: 12.0, flag: '🇬🇧' },
+    { mmsi: '3', name: 'EVER GIVEN', lat: 30.0, lon: 32.5, flag: '🇵🇦' },
+    { mmsi: '4', name: 'MAERSK ALABAMA', lat: 11.0, lon: 45.0, flag: '🇩🇰' },
+    { mmsi: '5', name: 'VIKING POLARIS', lat: -54.0, lon: -36.0, flag: '🇬🇧' },
+    { mmsi: '6', name: 'SEABOURN ODYSSEY', lat: 43.0, lon: 13.0, flag: '🇺🇸' },
+    { mmsi: '7', name: 'PACIFIC EXPLORER', lat: -8.0, lon: -140.0, flag: '🇺🇸' },
+    { mmsi: '8', name: 'ATLANTIC CARRIER', lat: 35.0, lon: -40.0, flag: '🇬🇧' },
+    { mmsi: '9', name: 'NORDIC BREEZE', lat: 58.0, lon: 3.0, flag: '🇳🇴' },
+    { mmsi: '10', name: 'YANGTZE FORTUNE', lat: 25.0, lon: 120.0, flag: '🇨🇳' },
+  ];
+}
+
+// ─── RENDER AIRCRAFT ──────────────────────────────────────────
+function renderAircraft(states) {
+  planeMarkers.forEach(({ marker }) => map.removeLayer(marker));
+  planeMarkers = [];
+
+  if (!activeFilters.has('plane')) return;
+
+  states.forEach(s => {
+    if (!s[6] || !s[5]) return; // no coords
+    const lat = s[6], lon = s[5];
+    const callsign = (s[1] || '').trim() || 'N/A';
+    const altitude = s[7] ? Math.round(s[7]) + 'm' : '—';
+    const speed = s[9] ? Math.round(s[9] * 3.6) + 'km/h' : '—';
+    const heading = s[10] || 0;
+
+    const icon = L.divIcon({
+      className: 'custom-marker',
+      html: `<div style="font-size:14px; transform:rotate(${heading}deg); filter:drop-shadow(0 0 4px #00d4ff);">✈️</div>`,
+      iconSize: [20, 20],
+      iconAnchor: [10, 10]
+    });
+
+    const marker = L.marker([lat, lon], { icon })
+      .addTo(map)
+      .bindPopup(`
+        <div class="popup-title">✈️ ${callsign}</div>
+        <div class="popup-meta">Alt: ${altitude} | Speed: ${speed}</div>
+        <div class="popup-meta">Country: ${s[2] || '—'}</div>
+      `);
+
+    planeMarkers.push({ marker });
+  });
+
+  document.getElementById('statPlanes').textContent = planeMarkers.length;
+}
+
+// ─── RENDER SHIPS ─────────────────────────────────────────────
+function renderShips(ships) {
+  shipMarkers.forEach(({ marker }) => map.removeLayer(marker));
+  shipMarkers = [];
+
+  if (!activeFilters.has('ship')) return;
+
+  ships.forEach(ship => {
+    const icon = L.divIcon({
+      className: 'custom-marker',
+      html: `<div style="font-size:14px; filter:drop-shadow(0 0 4px #0088ff);">🚢</div>`,
+      iconSize: [20, 20],
+      iconAnchor: [10, 10]
+    });
+
+    const marker = L.marker([ship.lat, ship.lon], { icon })
+      .addTo(map)
+      .bindPopup(`
+        <div class="popup-title">🚢 ${ship.name}</div>
+        <div class="popup-meta">Flag: ${ship.flag} | MMSI: ${ship.mmsi}</div>
+        <div class="popup-meta" style="font-size:9px; color:#888; margin-top:4px;">Demo data. Real-time via AIS proxy.</div>
+      `);
+
+    shipMarkers.push({ marker });
+  });
+
+  document.getElementById('statShips').textContent = shipMarkers.length;
+}
+
+// ─── MAIN DATA REFRESH ────────────────────────────────────────
+let nextUpdateSeconds = 900; // 15 min
+
+async function refreshData() {
+  console.log('Refreshing data...');
+
+  // Clear old event markers
+  markers.forEach(({ marker }) => map.removeLayer(marker));
+  markers = [];
+
+  // Always load demo data first so map is never empty
+  events = getDemoEvents();
+  events.forEach(event => {
+    if (activeFilters.has(event.type)) {
+      const m = createMarker(event);
+      markers.push(m);
+    }
+  });
+  document.getElementById('statEvents').textContent = events.length;
+  document.getElementById('statAlerts').textContent = events.filter(e => ['attack','conflict'].includes(e.type)).length;
+  renderFeed();
+
+  // Ships (always demo - AIS needs proxy)
+  renderShips(getDemoShips());
+
+  // Try to enhance with live data in background
+  fetchGDELT().then(gdeltEvents => {
+    if (gdeltEvents && gdeltEvents.length > 0 && document.getElementById('lastUpdateText').textContent.includes('GDELT •')) {
+      markers.forEach(({ marker }) => map.removeLayer(marker));
+      markers = [];
+      events = gdeltEvents;
+      events.forEach(event => {
+        if (activeFilters.has(event.type)) { const m = createMarker(event); markers.push(m); }
+      });
+      document.getElementById('statEvents').textContent = events.length;
+      document.getElementById('statAlerts').textContent = events.filter(e => ['attack','conflict'].includes(e.type)).length;
+      renderFeed();
+    }
+  }).catch(() => {});
+
+  fetchAircraft().then(aircraft => renderAircraft(aircraft)).catch(() => renderAircraft(getDemoAircraft()));
+
+  // Reset countdown
+  nextUpdateSeconds = 900;
+  restartProgress();
+}
+
+function restartProgress() {
+  const fill = document.getElementById('progressFill');
+  fill.style.animation = 'none';
+  fill.offsetHeight; // reflow
+  fill.style.animation = 'progress 900s linear forwards';
+}
+
+// ─── CLOCK & COUNTDOWN ────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  const utc = now.toUTCString().split(' ')[4];
+  document.getElementById('clock').textContent = utc + ' UTC';
+
+  nextUpdateSeconds = Math.max(0, nextUpdateSeconds - 1);
+  const mins = String(Math.floor(nextUpdateSeconds / 60)).padStart(2, '0');
+  const secs = String(nextUpdateSeconds % 60).padStart(2, '0');
+  document.getElementById('nextUpdate').textContent = `${t('nextUpdate')}: ${mins}:${secs}`;
+}
+
+// ─── INIT ─────────────────────────────────────────────────────
+async function init() {
+  const loadTexts = i18n[lang].loading;
+  const loadEl = document.getElementById('loadingText');
+
+  // Safety: force-hide loading after 12 seconds no matter what
+  const forceHide = setTimeout(() => {
+    const overlay = document.getElementById('loading');
+    overlay.style.opacity = '0';
+    setTimeout(() => overlay.style.display = 'none', 500);
+  }, 12000);
+
+  loadEl.textContent = loadTexts[0];
+  await delay(200);
+
+  initMap();
+  renderFilters();  // render filters immediately after DOM ready
+
+  loadEl.textContent = loadTexts[1];
+  await delay(200);
+
+  loadEl.textContent = loadTexts[2];
+
+  // refreshData now loads demo data synchronously first, so it always works
+  try {
+    await refreshData();
+  } catch(e) {
+    console.warn('refreshData error:', e);
+    events = getDemoEvents();
+    events.forEach(ev => { try { const m = createMarker(ev); markers.push(m); } catch(ex){} });
+    try { renderAircraft(getDemoAircraft()); } catch(ex){}
+    try { renderShips(getDemoShips()); } catch(ex){}
+    renderFeed();
+    document.getElementById('statEvents').textContent = events.length;
+    document.getElementById('statAlerts').textContent = events.filter(e => ['attack','conflict'].includes(e.type)).length;
+    document.getElementById('lastUpdateText').textContent = 'DEMO DATA • APIs UNAVAILABLE';
+  }
+
+  clearTimeout(forceHide);
+  loadEl.textContent = loadTexts[4];
+  await delay(300);
+
+  // Hide loading
+  const overlay = document.getElementById('loading');
+  overlay.style.opacity = '0';
+  setTimeout(() => {
+    overlay.style.display = 'none';
+    // Force map to recalculate size after loading screen disappears
+    setTimeout(() => { if(map) map.invalidateSize(); }, 100);
+  }, 500);
+
+  // Clock
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // Auto refresh every 15 min
+  setInterval(refreshData, 900000);
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+init();
+</script>
+</body>
+</html>
